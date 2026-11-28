@@ -5,7 +5,7 @@
 #   scripts/smoke.sh                       # current kubectl context, namespace "logos"
 #   WITH_DASHBOARD=false scripts/smoke.sh  # services only
 #   ORDER_URL=http://localhost:5001 INVENTORY_URL=http://localhost:5002 \
-#     WITH_DASHBOARD=false scripts/smoke.sh  # against docker compose, no port-forwarding
+#     CATALOG_URL=http://localhost:5005 WITH_DASHBOARD=false scripts/smoke.sh  # against docker compose, no port-forwarding
 set -euo pipefail
 
 NAMESPACE=${NAMESPACE:-logos}
@@ -28,6 +28,14 @@ endpoint() {
 }
 endpoint ORDER order-service 18081 "${ORDER_URL:-}"
 endpoint INVENTORY inventory-service 18082 "${INVENTORY_URL:-}"
+#
+# The order service prices every line from the catalogue when one is configured (the kind
+# overlay and docker compose both set Catalog__BaseUrl now). Point at it when one exists
+# so the run's SKU can be registered below; when there is no catalogue at all (older
+# compose setups) the order service falls back to client prices and this is skipped.
+if [[ -n "${CATALOG_URL:-}" ]] || kubectl -n "$NAMESPACE" get svc/catalog-service >/dev/null 2>&1; then
+  endpoint CATALOG catalog-service 18083 "${CATALOG_URL:-}"
+fi
 [[ $WITH_DASHBOARD == true ]] && endpoint DASHBOARD dashboard 18080 "${DASHBOARD_URL:-}"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -57,6 +65,13 @@ SKU="SMOKE-$(date +%s)-$RANDOM"
 curl -sf -o /dev/null -X PUT "$INVENTORY/inventory/$SKU" -H 'Content-Type: application/json' -d '{"onHand":10}' \
   || fail "could not create $SKU"
 pass "created $SKU with 10 on hand"
+
+if [[ -n "${CATALOG:-}" ]]; then
+  curl -sf -o /dev/null -X PUT "$CATALOG/catalog/$SKU" -H 'Content-Type: application/json' \
+    -d '{"name":"Smoke test item","priceCents":1000}' \
+    || fail "could not register $SKU in the catalogue"
+  pass "registered $SKU in the catalogue at \$10.00"
+fi
 
 confirmed=$(place "$SKU-a" 4)
 [[ $confirmed =~ ^[0-9a-f-]{36}$ ]] || fail "order was not accepted"
