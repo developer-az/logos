@@ -32,6 +32,15 @@ number on the page is folded from the same event stream, and every write becomes
 Writes go through the dashboard API to the service that owns them; the resulting event comes back
 through Kafka like every other change. The read model is never written directly.
 
+## See one order move
+
+![One order's saga: placed, stock reserved, confirmed, with the Kafka topic and elapsed time of each step](dashboard/docs/saga-trace.png)
+
+A checkout is not a row that changes state. It is three events on two topics, each contract-validated
+and deduplicated by event ID before the read model applies it. The trace names the topic each step
+came from and how long it took, so a decision that took 1.8 s can be attributed to the step that
+caused it.
+
 ## Live demo
 
 The public build on Vercel shows the platform working, with a backend when one is reachable.
