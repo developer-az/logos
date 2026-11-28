@@ -23,6 +23,8 @@ describeKafka('consumer against a live broker', () => {
   const run = randomUUID().slice(0, 8);
   const ordersTopic = `it-${run}-${TOPICS.orders}`;
   const inventoryTopic = `it-${run}-${TOPICS.inventory}`;
+  const procurementTopic = `it-${run}-${TOPICS.procurement}`;
+  const financeTopic = `it-${run}-${TOPICS.finance}`;
   const dlqTopic = deadLetterTopicFor(ordersTopic);
   const kafka = new Kafka({ clientId: 'it', brokers: brokers!.split(','), logLevel: logLevel.NOTHING });
   const producer = kafka.producer({ idempotent: true });
@@ -45,7 +47,19 @@ describeKafka('consumer against a live broker', () => {
     await admin.createTopics({
       waitForLeaders: true,
       // Mirrors the services' provisioning: each topic plus `<topic>.dlt`.
-      topics: [ordersTopic, inventoryTopic, dlqTopic, deadLetterTopicFor(inventoryTopic)].map((topic) => ({
+      // The consumer waits for every topic in its config, so any topic added to
+      // the config must be created here too, or startConsumer hangs in
+      // waitForTopics until the Jest timeout.
+      topics: [
+        ordersTopic,
+        inventoryTopic,
+        procurementTopic,
+        financeTopic,
+        dlqTopic,
+        deadLetterTopicFor(inventoryTopic),
+        deadLetterTopicFor(procurementTopic),
+        deadLetterTopicFor(financeTopic),
+      ].map((topic) => ({
         topic,
         numPartitions: 3,
       })),
@@ -60,7 +74,18 @@ describeKafka('consumer against a live broker', () => {
     const admin = kafka.admin();
     await admin.connect();
     await admin
-      .deleteTopics({ topics: [ordersTopic, inventoryTopic, dlqTopic, deadLetterTopicFor(inventoryTopic)] })
+      .deleteTopics({
+        topics: [
+          ordersTopic,
+          inventoryTopic,
+          procurementTopic,
+          financeTopic,
+          dlqTopic,
+          deadLetterTopicFor(inventoryTopic),
+          deadLetterTopicFor(procurementTopic),
+          deadLetterTopicFor(financeTopic),
+        ],
+      })
       .catch(() => {});
     await admin.disconnect();
   });
@@ -86,6 +111,12 @@ describeKafka('consumer against a live broker', () => {
       KAFKA_GROUP_PREFIX: `it-${run}`,
       ORDERS_TOPIC: ordersTopic,
       INVENTORY_TOPIC: inventoryTopic,
+      // Must match the topic created above: the default is the unprefixed
+      // `procurement.events.v1`, which this test never creates.
+      PROCUREMENT_TOPIC: procurementTopic,
+      // Same for finance: added to the consumer config by 76343d6, also never
+      // created by this test until now.
+      FINANCE_TOPIC: financeTopic,
     });
     consumer = await startConsumer({ config: config.kafka, projection, metrics: createMetrics(), log });
 
