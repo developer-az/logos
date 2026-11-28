@@ -24,6 +24,7 @@ describeKafka('consumer against a live broker', () => {
   const ordersTopic = `it-${run}-${TOPICS.orders}`;
   const inventoryTopic = `it-${run}-${TOPICS.inventory}`;
   const procurementTopic = `it-${run}-${TOPICS.procurement}`;
+  const financeTopic = `it-${run}-${TOPICS.finance}`;
   const dlqTopic = deadLetterTopicFor(ordersTopic);
   const kafka = new Kafka({ clientId: 'it', brokers: brokers!.split(','), logLevel: logLevel.NOTHING });
   const producer = kafka.producer({ idempotent: true });
@@ -53,9 +54,11 @@ describeKafka('consumer against a live broker', () => {
         ordersTopic,
         inventoryTopic,
         procurementTopic,
+        financeTopic,
         dlqTopic,
         deadLetterTopicFor(inventoryTopic),
         deadLetterTopicFor(procurementTopic),
+        deadLetterTopicFor(financeTopic),
       ].map((topic) => ({
         topic,
         numPartitions: 3,
@@ -76,9 +79,11 @@ describeKafka('consumer against a live broker', () => {
           ordersTopic,
           inventoryTopic,
           procurementTopic,
+          financeTopic,
           dlqTopic,
           deadLetterTopicFor(inventoryTopic),
           deadLetterTopicFor(procurementTopic),
+          deadLetterTopicFor(financeTopic),
         ],
       })
       .catch(() => {});
@@ -109,6 +114,9 @@ describeKafka('consumer against a live broker', () => {
       // Must match the topic created above: the default is the unprefixed
       // `procurement.events.v1`, which this test never creates.
       PROCUREMENT_TOPIC: procurementTopic,
+      // Same for finance: added to the consumer config by 76343d6, also never
+      // created by this test until now.
+      FINANCE_TOPIC: financeTopic,
     });
     consumer = await startConsumer({ config: config.kafka, projection, metrics: createMetrics(), log });
 
