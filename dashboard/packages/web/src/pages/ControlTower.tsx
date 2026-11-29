@@ -32,7 +32,7 @@ export function ControlTower({
   const traced = traceable.find((o) => o.orderId === selectedId) ?? traceable[0];
 
   return (
-    <>
+    <div className="ops-page">
       <header className="masthead">
         <div className="masthead-main">
           <p className="eyebrow">
@@ -80,12 +80,24 @@ export function ControlTower({
             </p>
           )}
 
-          <p className="consumer" aria-label="Consumer health">
-            {formatCount(snapshot.consumer.processed)} events applied ·{' '}
-            {formatCount(snapshot.consumer.duplicates)} duplicates ignored ·{' '}
-            {formatCount(snapshot.consumer.invalid)} invalid {mode === 'simulated' ? 'rejected' : 'dead-lettered'} ·{' '}
-            {formatCount(snapshot.consumer.unsupported)} unknown types skipped
-          </p>
+          <div className="health" aria-label="Consumer health">
+            <span className="health-item">
+              <strong>{formatCount(snapshot.consumer.processed)}</strong> applied
+            </span>
+            <span className="health-item">
+              <strong>{formatCount(snapshot.consumer.duplicates)}</strong> duplicates ignored
+            </span>
+            <span className="health-item">
+              <strong>{formatCount(snapshot.consumer.invalid)}</strong> invalid{' '}
+              {mode === 'simulated' ? 'rejected' : 'dead-lettered'}
+            </span>
+            <span className="health-item">
+              <strong>{formatCount(snapshot.consumer.unsupported)}</strong> unknown types skipped
+            </span>
+            <span className={`health-state ${snapshot.caughtUp ? 'is-ok' : 'is-warn'}`}>
+              {snapshot.caughtUp ? 'caught up' : 'replaying'}
+            </span>
+          </div>
 
           <KpiTiles snapshot={snapshot} />
 
@@ -114,6 +126,6 @@ export function ControlTower({
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }

@@ -61,20 +61,27 @@ export function SagaSpotlight({
       </div>
 
       <ol className="steps" aria-label="Saga trace">
-        {steps.map((s, i) => (
-          <li
-            key={`${s.eventType}-${i}`}
-            className={`step step-${topicOf(s.eventType)}`}
-            style={{ '--i': i } as CSSProperties}
-          >
-            <span className="step-mark" aria-hidden="true" />
-            <span className="step-name">{eventLabel(s.eventType)}</span>
-            <span className="step-topic mono">{topicOf(s.eventType)}.events.v1</span>
-            <span className="step-time">
-              {i === 0 ? 'start' : `+${formatDuration(Date.parse(s.occurredAt) - start)}`}
-            </span>
-          </li>
-        ))}
+        {steps.map((s, i) => {
+          const at = Date.parse(s.occurredAt) - start;
+          const pct = i === 0 ? 0 : end > start ? Math.max(1.5, (at / (end - start)) * 100) : 100;
+          return (
+            <li
+              key={`${s.eventType}-${i}`}
+              className={`step step-${topicOf(s.eventType)}`}
+              style={{ '--i': i, '--at': `${pct}%` } as CSSProperties}
+            >
+              <span className="step-mark" aria-hidden="true" />
+              <span className="step-name">{eventLabel(s.eventType)}</span>
+              <span className="step-topic mono">{topicOf(s.eventType)}.events.v1</span>
+              <span className="step-bar" aria-hidden="true">
+                <span />
+              </span>
+              <span className="step-time">
+                {i === 0 ? 'start' : `+${formatDuration(at)}`}
+              </span>
+            </li>
+          );
+        })}
       </ol>
 
       <p className="spotlight-note">
